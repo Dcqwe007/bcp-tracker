@@ -109,7 +109,7 @@ try {
     }
 
     $clusters = ['Noel', 'Bel', 'VisMin', 'AJ'];
-    $statuses = ['Completed', 'In Progress', 'Not Started'];
+    $statuses = ['Completed', 'In Progress', 'Not Started', 'Not Ready'];
     $normalized = [];
     $ids = [];
 
@@ -131,14 +131,18 @@ try {
             throw new InvalidArgumentException('Site IDs must be unique.');
         }
         if (!in_array($networkStatus, $statuses, true) || !in_array($serverStatus, $statuses, true)) {
-            throw new InvalidArgumentException('Site statuses must be Completed, In Progress, or Not Started.');
+            throw new InvalidArgumentException('Site statuses must be Completed, In Progress, Not Started, or Not Ready.');
         }
 
+        $bothNotStarted = $networkStatus === 'Not Started' && $serverStatus === 'Not Started';
+        $bothNotReadyOrNotStarted = in_array($networkStatus, ['Not Ready', 'Not Started'], true)
+            && in_array($serverStatus, ['Not Ready', 'Not Started'], true)
+            && ($networkStatus === 'Not Ready' || $serverStatus === 'Not Ready');
         $overallStatus = $networkStatus === 'Completed' && $serverStatus === 'Completed'
             ? 'Fully Completed'
-            : ($networkStatus === 'Not Started' && $serverStatus === 'Not Started'
+            : ($bothNotStarted
                 ? 'Not Started'
-                : 'Partially Completed');
+                : ($bothNotReadyOrNotStarted ? 'Not Ready' : 'Partially Completed'));
 
         $ids[$id] = true;
         $normalized[] = [

@@ -37,3 +37,18 @@ CREATE TABLE IF NOT EXISTS bcp_auth (
   PRIMARY KEY (id),
   UNIQUE KEY idx_bcp_auth_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS bcp_monitoring_entries (
+  id VARCHAR(80) NOT NULL,
+  scheduled_date DATE NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  location VARCHAR(255) NOT NULL DEFAULT '',
+  category VARCHAR(50) NOT NULL,
+  crq VARCHAR(255) NOT NULL DEFAULT '',
+  status VARCHAR(20) NOT NULL,
+  notes TEXT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY idx_monitoring_scheduled_date (scheduled_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

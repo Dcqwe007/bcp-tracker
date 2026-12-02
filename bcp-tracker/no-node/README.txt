@@ -9,7 +9,7 @@ Connect through XAMPP and MySQL
 1. Copy the contents of this folder into C:\xampp\htdocs\bcp-tracker\.
 2. Start Apache and MySQL from the XAMPP Control Panel.
 3. In phpMyAdmin, import api\schema.sql. It creates the bcp_tracker database
-   and the sites and account tables.
+   and the sites, account, and monitoring tables.
 4. Open http://localhost/bcp-tracker/ in your browser.
 5. Choose Create account to register an individual username and password. Use at
    least 12 characters; only the password hash is stored. Other devices can sign up
@@ -27,10 +27,14 @@ This app is intended for trusted local networks; do not expose it to the public 
 
 Features
 - Overview charts and summary metrics
-- Search, cluster, status, track, and month filters
+- Search, cluster, status, track, month, and year filters
+- Select a year to show records and calendar events from that year
+- BCP statuses: Completed, In Progress, Not Started, and Not Ready
 - Site cards and sortable directory table
 - Calendar, status board, and timeline views
-- Add failover schedules on any calendar date for unscheduled site tracks
+- Add failover schedules on any date in the selected year for unscheduled site tracks
+- Add a new site/BCP record from any calendar date; its year, track, status, CRQ, and notes update the site directory, readiness metrics, status board, and timeline
+- Calendar record status Planned maps to Not Started; the unselected BCP track starts as Not Started
 - Site detail editing with MySQL storage in XAMPP or local browser storage
 - CSV import and export
 - Light/dark theme and cross-tab synchronization
