@@ -462,7 +462,7 @@
 
   function renderFilters(list) {
     const clusterButtons = ['All', ...clusters].map((cluster) =>
-      `<button class="pill ${filters.cluster === cluster ? 'active' : ''}" data-action="cluster" data-value="${cluster}">${cluster === 'All' ? 'All Clusters' : cluster}<small>${cluster === 'All' ? sites.length : sites.filter((site) => site.cluster === cluster).length}</small></button>`
+      `<button class="pill ${cluster === 'All' ? '' : `cluster-${cluster}`} ${filters.cluster === cluster ? 'active' : ''}" data-action="cluster" data-value="${cluster}">${cluster === 'All' ? 'All Clusters' : cluster}<small>${cluster === 'All' ? sites.length : sites.filter((site) => site.cluster === cluster).length}</small></button>`
     ).join('');
     const monthsOptions = ['All', ...months].map((month) =>
       `<option value="${month}" ${filters.asOfMonth === month ? 'selected' : ''}>${month === 'All' ? 'All Months' : `As of ${month} ${filters.year}`}</option>`
@@ -496,7 +496,7 @@
       const net = rows.filter((site) => site.networkStatus === 'Completed').length;
       const srv = rows.filter((site) => site.serverStatus === 'Completed').length;
       const denominator = rows.length || 1;
-      return `<div class="cluster-line"><div class="cluster-name">${cluster}<small class="metric-sub"> · ${rows.length}</small></div>
+      return `<div class="cluster-line"><div class="cluster-name ${cluster}">${cluster}<small class="metric-sub"> · ${rows.length}</small></div>
         <div class="dual-bars"><div class="bar-line"><span style="width:${net / denominator * 100}%"></span></div><div class="bar-line server"><span style="width:${srv / denominator * 100}%"></span></div></div>
         <div class="cluster-numbers">Net ${net} · Srv ${srv}</div></div>`;
     }).join('');
