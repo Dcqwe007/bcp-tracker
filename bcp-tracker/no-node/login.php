@@ -16,7 +16,7 @@ if (isBcpAuthenticated()) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fb">
-  <title>Sign in · BCP Site Tracker</title>
+  <title>Sign in · PH BCP Site Tracker</title>
   <link rel="icon" type="image/png" href="assets/concentrix-logo.png?v=1">
   <link rel="stylesheet" href="styles.css?v=19">
 </head>
@@ -25,7 +25,7 @@ if (isBcpAuthenticated()) {
     <section class="login-card">
       <img class="login-logo" src="assets/concentrix-logo.png" alt="Concentrix logo">
       <h1 id="loginTitle">Sign in</h1>
-      <p id="loginSubtitle" class="login-subtitle">Sign in to open the BCP Site Tracker.</p>
+      <p id="loginSubtitle" class="login-subtitle">Sign in to open the PH BCP Site Tracker.</p>
       <p id="loginStatus" class="login-status" role="status">Please wait.</p>
       <div id="loginError" class="login-alert" role="alert" hidden></div>
       <form id="loginForm" class="login-form" hidden>
@@ -88,8 +88,8 @@ if (isBcpAuthenticated()) {
           registrationMode = createRequested;
           title.textContent = registrationMode ? 'Create your account' : 'Sign in';
           subtitle.textContent = registrationMode
-            ? 'Create an account to access the BCP Site Tracker.'
-            : 'Sign in to open the BCP Site Tracker.';
+            ? 'Create an account to access the PH BCP Site Tracker.'
+            : 'Sign in to open the PH BCP Site Tracker.';
           submit.textContent = registrationMode ? 'Create account' : 'Sign in';
           password.autocomplete = registrationMode ? 'new-password' : 'current-password';
           password.minLength = registrationMode ? 12 : 1;

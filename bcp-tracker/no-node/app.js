@@ -435,7 +435,7 @@
         databaseState === 'offline' ? 'XAMPP · Offline' : 'Browser Storage';
     return `<header class="topbar"><div class="top-inner">
       <div class="top-row">
-        <div class="brand"><img class="brand-logo" src="assets/concentrix-logo.png" alt="Concentrix logo"><div><h1>BCP Site Tracker <span class="brand-badge">${sites.length} Sites</span></h1><p>Server &amp; Network Business Continuity Readiness</p><span class="connection-pill ${databaseState}">${connectionLabel}</span></div></div>
+        <div class="brand"><img class="brand-logo" src="assets/concentrix-logo.png" alt="Concentrix logo"><div><h1>PH BCP Site Tracker <span class="brand-badge">${sites.length} Sites</span></h1><p>Server &amp; Network Business Continuity Readiness</p><span class="connection-pill ${databaseState}">${connectionLabel}</span></div></div>
         <nav class="nav" aria-label="Dashboard views">${nav}</nav>
         <div class="actions">${search}
           <button class="button primary" data-action="import"><span class="wide-label">Import CSV</span> ⤒</button>
@@ -456,7 +456,6 @@
       ${metricCard('Network BCP', `${metrics.netPercent}%`, `${metrics.netCompleted} completed · ${metrics.netInProgress} active · ${metrics.netNotStarted} not started · ${metrics.netNotReady} not ready`, metrics.netPercent, 'metric-network')}
       ${metricCard('Server BCP', `${metrics.srvPercent}%`, `${metrics.srvCompleted} completed · ${metrics.srvInProgress} active · ${metrics.srvNotStarted} not started · ${metrics.srvNotReady} not ready`, metrics.srvPercent, 'metric-server')}
       ${metricCard('Fully Signed Off', `${metrics.fullyCompleted}`, `of ${metrics.total} sites ready in both tracks`, metrics.total ? metrics.fullyCompleted / metrics.total * 100 : 0, 'metric-completed')}
-      ${metricCard('Server Action Queue', `${metrics.srvInProgress + metrics.srvNotStarted + metrics.srvNotReady}`, `${metrics.srvInProgress} in progress · ${metrics.srvNotStarted} not started · ${metrics.srvNotReady} not ready`, null, 'metric-active')}
     </section>`;
   }
 
@@ -500,6 +499,19 @@
         <div class="dual-bars"><div class="bar-line"><span style="width:${net / denominator * 100}%"></span></div><div class="bar-line server"><span style="width:${srv / denominator * 100}%"></span></div></div>
         <div class="cluster-numbers">Net ${net} · Srv ${srv}</div></div>`;
     }).join('');
+    const snapshotClusterTotals = clusters.map((cluster) => {
+      const rows = list.filter((site) => site.cluster === cluster);
+      return {
+        cluster,
+        network: rows.filter((site) => site.networkStatus === 'Completed').length,
+        server: rows.filter((site) => site.serverStatus === 'Completed').length
+      };
+    });
+    const snapshotNetworkTotal = snapshotClusterTotals.reduce((total, row) => total + row.network, 0);
+    const snapshotServerTotal = snapshotClusterTotals.reduce((total, row) => total + row.server, 0);
+    const snapshotRows = snapshotClusterTotals.map(({ cluster, network, server }) =>
+      `<div class="snapshot-cluster-row"><span class="snapshot-cluster-name ${cluster}">${cluster}</span><strong>${network}</strong><strong>${server}</strong></div>`
+    ).join('');
     const monthlyBars = months.map((month, index) => {
       const m = index + 1;
       const netCount = list.filter((site) => site.networkStatus === 'Completed' && dateIsInYear(site.networkDate, filters.year) && (site.networkMonthNum || monthNumbers[site.networkMonth] || Number(site.networkDate.slice(5, 7))) <= m).length;
@@ -518,7 +530,12 @@
       <section class="panel"><div class="section-heading"><div><h2>Readiness Snapshot</h2><p>${metrics.fullyCompleted} fully signed off · ${metrics.partiallyCompleted} in progress · ${metrics.notStarted} not started · ${metrics.notReady} not ready</p></div>
         <button class="button" data-action="view" data-view="matrix">Open directory</button></div>
         <div class="progress"><span style="width:${metrics.total ? metrics.fullyCompleted / metrics.total * 100 : 0}%;background:var(--green)"></span></div>
-        <div class="metric-sub">${metrics.fullyCompleted} of ${metrics.total} sites completed both tracks</div></section>
+        <div class="metric-sub">${metrics.fullyCompleted} of ${metrics.total} sites completed both tracks</div>
+        <div class="snapshot-cluster-breakdown" aria-label="Completed Network and Server records by cluster">
+          <div class="snapshot-cluster-header"><span>Completed by cluster</span><span>Network</span><span>Server</span></div>
+          ${snapshotRows}
+          <div class="snapshot-cluster-row snapshot-cluster-total"><strong>Total</strong><strong>${snapshotNetworkTotal}</strong><strong>${snapshotServerTotal}</strong></div>
+        </div></section>
       <section class="panel"><div class="section-heading"><div><h2>Server Action Queue</h2><p>Sites with remaining server work</p></div></div>
         ${priority.length ? `<div class="table-wrap"><table><thead><tr><th>Site</th><th>Cluster</th><th>Server status</th></tr></thead><tbody>${priority.map((site) => `<tr data-action="edit" data-id="${escapeHtml(site.id)}"><td>${escapeHtml(site.site)}</td><td>${escapeHtml(site.cluster)}</td><td>${statusTag(site.serverStatus)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No sites in the server action queue.</div>'}</section>
     </div>`;
@@ -964,7 +981,6 @@
     else if (action === 'metric-network') { filters.track = 'Network'; currentView = 'matrix'; render(); }
     else if (action === 'metric-server') { filters.track = 'Server'; currentView = 'matrix'; render(); }
     else if (action === 'metric-completed') { filters.status = 'Completed'; currentView = 'matrix'; render(); }
-    else if (action === 'metric-active') { filters.status = 'In Progress'; currentView = 'matrix'; render(); }
     else if (action === 'layout') { layoutMode = target.dataset.layout; render(); }
     else if (action === 'sort') { sortDirection = sortBy === target.dataset.sort ? -sortDirection : 1; sortBy = target.dataset.sort; render(); }
     else if (action === 'edit' && target.dataset.id) { event.stopPropagation(); openSite(target.dataset.id); }

@@ -67,7 +67,7 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .main { width: 100%; margin: 0 auto; padding: 22px 20px; flex: 1; }
 .footer { border-top: 1px solid var(--line); color: var(--muted); padding: 15px 24px; font-size: 12px; }
 .footer-inner { width: 100%; margin: auto; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.metrics { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 16px; }
 .metric, .panel, .site-card, .board-column { border: 1px solid var(--line); border-radius: 17px; background: var(--surface); box-shadow: var(--shadow); }
 .metric { min-height: 138px; padding: 16px; cursor: pointer; text-align: left; color: inherit; }
 .metric:hover { border-color: var(--accent); transform: translateY(-1px); }
@@ -109,6 +109,18 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .cluster-name.Bel::before { background: var(--cluster-bel); }
 .cluster-name.VisMin::before { background: var(--cluster-vismin); }
 .cluster-name.AJ::before { background: var(--cluster-aj); }
+.snapshot-cluster-breakdown { display: grid; gap: 5px; margin-top: 15px; }
+.snapshot-cluster-header, .snapshot-cluster-row { display: grid; grid-template-columns: minmax(0,1fr) 70px 70px; align-items: center; gap: 8px; }
+.snapshot-cluster-header { padding-bottom: 5px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.snapshot-cluster-header span:not(:first-child), .snapshot-cluster-row strong { text-align: right; }
+.snapshot-cluster-row { min-height: 23px; font-size: 12px; }
+.snapshot-cluster-name { display: flex; align-items: center; gap: 6px; font-weight: 750; }
+.snapshot-cluster-name::before { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--muted); content: ""; }
+.snapshot-cluster-name.Noel::before { background: var(--cluster-noel); }
+.snapshot-cluster-name.Bel::before { background: var(--cluster-bel); }
+.snapshot-cluster-name.VisMin::before { background: var(--cluster-vismin); }
+.snapshot-cluster-name.AJ::before { background: var(--cluster-aj); }
+.snapshot-cluster-total { margin-top: 3px; padding-top: 6px; border-top: 1px solid var(--line); }
 .dual-bars { display: grid; gap: 5px; }
 .bar-line { height: 7px; border-radius: 9px; background: var(--surface-muted); overflow: hidden; }
 .bar-line span { height: 100%; display: block; border-radius: inherit; background: var(--sky); }
