@@ -499,19 +499,6 @@
         <div class="dual-bars"><div class="bar-line"><span style="width:${net / denominator * 100}%"></span></div><div class="bar-line server"><span style="width:${srv / denominator * 100}%"></span></div></div>
         <div class="cluster-numbers">Net ${net} · Srv ${srv}</div></div>`;
     }).join('');
-    const snapshotClusterTotals = clusters.map((cluster) => {
-      const rows = list.filter((site) => site.cluster === cluster);
-      return {
-        cluster,
-        network: rows.filter((site) => site.networkStatus === 'Completed').length,
-        server: rows.filter((site) => site.serverStatus === 'Completed').length
-      };
-    });
-    const snapshotNetworkTotal = snapshotClusterTotals.reduce((total, row) => total + row.network, 0);
-    const snapshotServerTotal = snapshotClusterTotals.reduce((total, row) => total + row.server, 0);
-    const snapshotRows = snapshotClusterTotals.map(({ cluster, network, server }) =>
-      `<div class="snapshot-cluster-row"><span class="snapshot-cluster-name ${cluster}">${cluster}</span><strong>${network}</strong><strong>${server}</strong></div>`
-    ).join('');
     const monthlyBars = months.map((month, index) => {
       const m = index + 1;
       const netCount = list.filter((site) => site.networkStatus === 'Completed' && dateIsInYear(site.networkDate, filters.year) && (site.networkMonthNum || monthNumbers[site.networkMonth] || Number(site.networkDate.slice(5, 7))) <= m).length;
@@ -521,21 +508,14 @@
     }).join('');
     const monthLabels = months.map((month) => `<span>${month.slice(0, 3)}</span>`).join('');
     const priority = list.filter((site) => site.serverStatus !== 'Completed').slice(0, 5);
+    const snapshotCalendar = renderSnapshotCalendar(list);
     return `<div class="overview-grid">
       <section class="panel"><div class="section-heading"><div><h2>Cluster Readiness</h2><p>Completed sites by cluster · Network and Server</p></div></div>
         <div class="legend"><span><i style="background:var(--sky)"></i>Network</span><span><i style="background:var(--accent)"></i>Server</span></div><div class="cluster-list">${clusterRows}</div></section>
       <section class="panel"><div class="section-heading"><div><h2>Monthly Progression</h2><p>Cumulative completed sites from January to December ${filters.year}</p></div></div>
         <div class="month-chart">${monthlyBars}</div><div class="month-labels">${monthLabels}</div>
         <div class="legend"><span><i style="background:var(--sky)"></i>Network</span><span><i style="background:var(--accent)"></i>Server</span></div></section>
-      <section class="panel"><div class="section-heading"><div><h2>Readiness Snapshot</h2><p>${metrics.fullyCompleted} fully signed off · ${metrics.partiallyCompleted} in progress · ${metrics.notStarted} not started · ${metrics.notReady} not ready</p></div>
-        <button class="button" data-action="view" data-view="matrix">Open directory</button></div>
-        <div class="progress"><span style="width:${metrics.total ? metrics.fullyCompleted / metrics.total * 100 : 0}%;background:var(--green)"></span></div>
-        <div class="metric-sub">${metrics.fullyCompleted} of ${metrics.total} sites completed both tracks</div>
-        <div class="snapshot-cluster-breakdown" aria-label="Completed Network and Server records by cluster">
-          <div class="snapshot-cluster-header"><span>Completed by cluster</span><span>Network</span><span>Server</span></div>
-          ${snapshotRows}
-          <div class="snapshot-cluster-row snapshot-cluster-total"><strong>Total</strong><strong>${snapshotNetworkTotal}</strong><strong>${snapshotServerTotal}</strong></div>
-        </div></section>
+      ${snapshotCalendar}
       <section class="panel"><div class="section-heading"><div><h2>Server Action Queue</h2><p>Sites with remaining server work</p></div></div>
         ${priority.length ? `<div class="table-wrap"><table><thead><tr><th>Site</th><th>Cluster</th><th>Server status</th></tr></thead><tbody>${priority.map((site) => `<tr data-action="edit" data-id="${escapeHtml(site.id)}"><td>${escapeHtml(site.site)}</td><td>${escapeHtml(site.cluster)}</td><td>${statusTag(site.serverStatus)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">No sites in the server action queue.</div>'}</section>
     </div>`;
@@ -605,6 +585,52 @@
     return sites.flatMap((site) => ['network', 'server']
       .filter((track) => !site[`${track}Date`] && site[`${track}Status`] !== 'Completed')
       .map((track) => ({ site, track })));
+  }
+
+  function renderSnapshotCalendar(list) {
+    const year = Number(filters.year);
+    const first = new Date(year, calendarMonth, 1).getDay();
+    const days = new Date(year, calendarMonth + 1, 0).getDate();
+    const calendarEvents = getEvents(list).filter((event) => dateIsInYear(event.date, filters.year));
+    const monitoringEvents = scheduleEntries.filter((entry) => dateIsInYear(entry.scheduledDate, filters.year));
+    const dateCells = Array.from({ length: first }, () => '<div class="snapshot-calendar-empty"></div>');
+
+    for (let day = 1; day <= days; day += 1) {
+      const date = `${filters.year}-${String(calendarMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      const dayEvents = [
+        ...calendarEvents.filter((event) => event.date === date).map((event) => ({
+          label: `${event.track} · ${event.site.site.split(',')[0]}`,
+          track: event.track
+        })),
+        ...monitoringEvents.filter((entry) => entry.scheduledDate === date).map((entry) => ({
+          label: `${entry.category} · ${entry.title}`,
+          track: 'Monitoring'
+        }))
+      ];
+      const eventMarkup = dayEvents.slice(0, 1).map((event) =>
+        `<div class="snapshot-calendar-event"><span>${escapeHtml(event.label)}</span><i class="${event.track === 'Server' ? 'server' : (event.track === 'Monitoring' ? 'monitoring' : 'network')}"></i></div>`
+      ).join('');
+      dateCells.push(`<button class="snapshot-calendar-day ${selectedDate === date ? 'selected' : ''}" data-action="date" data-date="${date}" title="${escapeHtml(dayEvents.map((event) => event.label).join(' · '))}">
+        <span>${day}</span>${eventMarkup}
+      </button>`);
+    }
+
+    const monthTitle = new Date(year, calendarMonth, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const totalEvents = calendarEvents.length + monitoringEvents.length;
+    return `<section class="panel snapshot-calendar-panel">
+      <div class="snapshot-calendar-heading">
+        <div><h2>Live Failover Execution Calendar</h2><p>${totalEvents} site schedules · ${monitoringEvents.length} CRQ/monitoring items</p></div>
+        <div class="snapshot-calendar-nav">
+          <button data-action="month" data-delta="-1" ${calendarMonth <= 0 ? 'disabled' : ''} aria-label="Previous month">‹</button>
+          <strong>${monthTitle}</strong>
+          <button data-action="month" data-delta="1" ${calendarMonth >= 11 ? 'disabled' : ''} aria-label="Next month">›</button>
+        </div>
+      </div>
+      <div class="snapshot-calendar-grid">
+        ${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day) => `<div class="snapshot-calendar-weekday">${day}</div>`).join('')}
+        ${dateCells.join('')}
+      </div>
+    </section>`;
   }
 
   function renderCalendar(list) {
