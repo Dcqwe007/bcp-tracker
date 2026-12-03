@@ -10,6 +10,7 @@
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const monthNumbers = Object.fromEntries(months.map((month, index) => [month, index + 1]));
   const siteCsvHeaders = ['Cluster', 'Site', 'Address', 'Network_Status', 'Network_Month', 'Network_Date', 'Network_CRQ', 'Network_Remarks', 'Server_Status', 'Server_Month', 'Server_Date', 'Server_CRQ', 'Server_Remarks', 'Overall_Readiness'];
+  const siteCsvTemplateHeaders = ['Year', ...siteCsvHeaders];
   const monitoringCategories = ['CRQ Monitoring', 'Network BCP', 'Server BCP', 'General Monitoring', 'Other'];
   const monitoringStatuses = ['Planned', 'In Progress', 'Completed'];
   const calendarSiteStatuses = ['Planned', 'In Progress', 'Completed', 'Not Ready'];
@@ -433,10 +434,13 @@
     const signOut = window.location.protocol === 'file:' ? '' : '<button class="button quiet" data-action="logout" title="Sign out" aria-label="Sign out"><span class="wide-label">Sign out</span><span class="compact-label" aria-hidden="true">↪</span></button>';
     const connectionLabel = databaseState === 'connected' ? 'XAMPP · Connected' :
       databaseState === 'connecting' ? 'XAMPP · Connecting' :
-        databaseState === 'offline' ? 'XAMPP · Offline' : 'Browser Storage';
+        databaseState === 'offline' ? 'XAMPP · Offline' : 'Browser only · not XAMPP';
+    const connectionTitle = databaseState === 'browser'
+      ? 'This local file stores data only in this browser; it is not connected to the XAMPP database.'
+      : '';
     return `<header class="topbar"><div class="top-inner">
       <div class="top-row">
-        <div class="brand"><img class="brand-logo" src="assets/concentrix-logo.png" alt="Concentrix logo"><div><h1>PH BCP Site Tracker <span class="brand-badge">${sites.length} Sites</span></h1><p>Server &amp; Network Business Continuity Readiness</p><span class="connection-pill ${databaseState}">${connectionLabel}</span></div></div>
+        <div class="brand"><img class="brand-logo" src="assets/concentrix-logo.png" alt="Concentrix logo"><div><h1>PH BCP Site Tracker <span class="brand-badge">${sites.length} Sites</span></h1><p>Server &amp; Network Business Continuity Readiness</p><span class="connection-pill ${databaseState}" title="${connectionTitle}">${connectionLabel}</span></div></div>
         <nav class="nav" aria-label="Dashboard views">${nav}</nav>
         <div class="actions">${search}
           <button class="button primary" data-action="import"><span class="wide-label">Import CSV</span> ⤒</button>
@@ -901,6 +905,7 @@
         const validStatuses = new Set(['Completed', 'In Progress', 'Not Started', 'Not Ready']);
         const existingSites = new Set(sites.map((site) => `${site.cluster.toLowerCase()}|${site.site.trim().toLowerCase()}`));
         const importedSites = new Set();
+        const importedYears = new Set();
         const imported = rows.map((row, index) => {
           const value = (...keys) => {
             for (const key of keys) if (row[key] !== undefined && row[key] !== '') return String(row[key]);
@@ -911,6 +916,7 @@
           const siteName = value('Site', 'site', 'Site Name').trim();
           const networkValue = value('Network_Status', 'NetworkStatus', 'Network');
           const serverValue = value('Server_Status', 'ServerStatus', 'Server');
+          const statedYear = value('Year').trim();
           const networkDate = value('Network_Date', 'NetworkDate').trim();
           const serverDate = value('Server_Date', 'ServerDate').trim();
           const networkStatus = networkValue.trim() || 'Not Started';
@@ -927,10 +933,19 @@
           if (!networkDate && !serverDate) {
             throw new Error(`Row ${rowNumber}: Enter a Network_Date or Server_Date so the site appears in its year.`);
           }
+          if (statedYear && !/^\d{4}$/.test(statedYear)) {
+            throw new Error(`Row ${rowNumber}: Year must be a four-digit year, such as 2027.`);
+          }
+          if (statedYear && ((networkDate && networkDate.slice(0, 4) !== statedYear)
+            || (serverDate && serverDate.slice(0, 4) !== statedYear))) {
+            throw new Error(`Row ${rowNumber}: Network_Date and Server_Date must use the Year entered in this row (${statedYear}).`);
+          }
           if ((networkDate && !isValidDateInYear(networkDate, networkDate.slice(0, 4)))
             || (serverDate && !isValidDateInYear(serverDate, serverDate.slice(0, 4)))) {
             throw new Error(`Row ${rowNumber}: Dates must be valid and use YYYY-MM-DD format.`);
           }
+          if (networkDate) importedYears.add(networkDate.slice(0, 4));
+          if (serverDate) importedYears.add(serverDate.slice(0, 4));
           const duplicateKey = `${cluster.toLowerCase()}|${siteName.toLowerCase()}`;
           if (existingSites.has(duplicateKey) || importedSites.has(duplicateKey)) {
             throw new Error(`Row ${rowNumber}: ${siteName} already exists in cluster ${cluster}; bulk import only adds new sites.`);
@@ -957,7 +972,22 @@
           site.overallStatus = overallStatus(site);
           return site;
         });
-        if (await saveSites([...sites, ...imported])) showToast(`Imported ${imported.length} new sites from CSV.`);
+        if (await saveSites([...sites, ...imported])) {
+          const years = Array.from(importedYears).sort();
+          if (years.length === 1) {
+            filters.year = years[0];
+            const [, selectedMonth, selectedDay] = selectedDate.split('-').map(Number);
+            const month = selectedMonth || 1;
+            const lastDay = new Date(Number(years[0]), month, 0).getDate();
+            selectedDate = `${years[0]}-${String(month).padStart(2, '0')}-${String(Math.min(selectedDay || 1, lastDay)).padStart(2, '0')}`;
+            calendarMonth = month - 1;
+          }
+          const yearMessage = years.length === 1
+            ? ` for ${years[0]}; the year filter is now set to ${years[0]}`
+            : ` for years ${years.join(', ')}; select a year filter to view the records`;
+          const storageMessage = storageMode === 'database' ? '' : ' (saved in this browser only, not XAMPP)';
+          showToast(`Imported ${imported.length} new sites${yearMessage}${storageMessage}.`);
+        }
       } catch (error) {
         console.error('CSV import failed:', error);
         showToast(error.message || 'Could not read the CSV file.');
@@ -968,7 +998,7 @@
   }
 
   function downloadCsvTemplate() {
-    const csv = siteCsvHeaders.map((header) => `"${header}"`).join(',');
+    const csv = siteCsvTemplateHeaders.map((header) => `"${header}"`).join(',');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;

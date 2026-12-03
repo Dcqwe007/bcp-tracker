@@ -42,8 +42,13 @@ Features
 Spreadsheet import
 This dependency-free edition imports CSV files. If you have an Excel workbook,
 download the Bulk Import Template, fill one new site per row, and save it as CSV
-before importing. Required columns are Cluster, Site, and at least one of
-Network_Date or Server_Date (YYYY-MM-DD). Valid clusters are Noel, Bel, VisMin,
+before importing. The template includes a Year column; enter a four-digit year
+and use that same year in each Network_Date or Server_Date (YYYY-MM-DD). Older
+CSV files without Year remain supported, with the year inferred from their
+dates. After a single-year import, the dashboard automatically selects that
+year; for files with multiple years, use the Year filter to find each group.
+Required columns are Cluster, Site, and at least one of Network_Date or
+Server_Date. Valid clusters are Noel, Bel, VisMin,
 and AJ. Valid statuses are Completed, In Progress, Not Started, and Not Ready;
 blank statuses default to Not Started. Imports append new sites and reject
 duplicate site names within a cluster. Use Export CSV to keep a separate copy
