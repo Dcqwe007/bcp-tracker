@@ -121,7 +121,7 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .snapshot-cluster-name.VisMin::before { background: var(--cluster-vismin); }
 .snapshot-cluster-name.AJ::before { background: var(--cluster-aj); }
 .snapshot-cluster-total { margin-top: 3px; padding-top: 6px; border-top: 1px solid var(--line); }
-.snapshot-calendar-panel { grid-column: 1 / -1; }
+.snapshot-calendar-panel { grid-column: 1; }
 .snapshot-calendar-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .snapshot-calendar-heading h2 { margin: 0; font-size: 18px; }
 .snapshot-calendar-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }

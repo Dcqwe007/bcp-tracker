@@ -9,6 +9,7 @@
   const clusters = ['Noel', 'Bel', 'VisMin', 'AJ'];
   const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const monthNumbers = Object.fromEntries(months.map((month, index) => [month, index + 1]));
+  const siteCsvHeaders = ['Cluster', 'Site', 'Address', 'Network_Status', 'Network_Month', 'Network_Date', 'Network_CRQ', 'Network_Remarks', 'Server_Status', 'Server_Month', 'Server_Date', 'Server_CRQ', 'Server_Remarks', 'Overall_Readiness'];
   const monitoringCategories = ['CRQ Monitoring', 'Network BCP', 'Server BCP', 'General Monitoring', 'Other'];
   const monitoringStatuses = ['Planned', 'In Progress', 'Completed'];
   const calendarSiteStatuses = ['Planned', 'In Progress', 'Completed', 'Not Ready'];
@@ -439,6 +440,7 @@
         <nav class="nav" aria-label="Dashboard views">${nav}</nav>
         <div class="actions">${search}
           <button class="button primary" data-action="import"><span class="wide-label">Import CSV</span> ⤒</button>
+          <button class="button quiet" data-action="template" title="Download the bulk site import template" aria-label="Download CSV template"><span class="wide-label">Template</span> ⇩</button>
           <button class="button quiet" data-action="export" title="Export CSV">↓</button>
           <button class="button quiet" data-action="reset" title="Reset baseline">↺</button>
           ${signOut}
@@ -896,38 +898,66 @@
     reader.onload = async () => {
       try {
         const rows = parseCsv(String(reader.result || ''));
-        const validClusters = new Set(clusters);
+        const validStatuses = new Set(['Completed', 'In Progress', 'Not Started', 'Not Ready']);
+        const existingSites = new Set(sites.map((site) => `${site.cluster.toLowerCase()}|${site.site.trim().toLowerCase()}`));
+        const importedSites = new Set();
         const imported = rows.map((row, index) => {
           const value = (...keys) => {
             for (const key of keys) if (row[key] !== undefined && row[key] !== '') return String(row[key]);
             return '';
           };
-          const validStatuses = ['Completed', 'In Progress', 'Not Started', 'Not Ready'];
+          const rowNumber = index + 2;
+          const cluster = value('Cluster', 'cluster').trim();
+          const siteName = value('Site', 'site', 'Site Name').trim();
           const networkValue = value('Network_Status', 'NetworkStatus', 'Network');
           const serverValue = value('Server_Status', 'ServerStatus', 'Server');
-          const networkStatus = validStatuses.includes(networkValue) ? networkValue : 'In Progress';
-          const serverStatus = validStatuses.includes(serverValue) ? serverValue : 'Not Started';
-          const cluster = value('Cluster', 'cluster');
+          const networkDate = value('Network_Date', 'NetworkDate').trim();
+          const serverDate = value('Server_Date', 'ServerDate').trim();
+          const networkStatus = networkValue.trim() || 'Not Started';
+          const serverStatus = serverValue.trim() || 'Not Started';
+          if (!clusters.includes(cluster)) {
+            throw new Error(`Row ${rowNumber}: Cluster must be Noel, Bel, VisMin, or AJ.`);
+          }
+          if (!siteName || siteName.length > 255) {
+            throw new Error(`Row ${rowNumber}: Enter a site name of 1–255 characters.`);
+          }
+          if (!validStatuses.has(networkStatus) || !validStatuses.has(serverStatus)) {
+            throw new Error(`Row ${rowNumber}: Status must be Completed, In Progress, Not Started, or Not Ready.`);
+          }
+          if (!networkDate && !serverDate) {
+            throw new Error(`Row ${rowNumber}: Enter a Network_Date or Server_Date so the site appears in its year.`);
+          }
+          if ((networkDate && !isValidDateInYear(networkDate, networkDate.slice(0, 4)))
+            || (serverDate && !isValidDateInYear(serverDate, serverDate.slice(0, 4)))) {
+            throw new Error(`Row ${rowNumber}: Dates must be valid and use YYYY-MM-DD format.`);
+          }
+          const duplicateKey = `${cluster.toLowerCase()}|${siteName.toLowerCase()}`;
+          if (existingSites.has(duplicateKey) || importedSites.has(duplicateKey)) {
+            throw new Error(`Row ${rowNumber}: ${siteName} already exists in cluster ${cluster}; bulk import only adds new sites.`);
+          }
+          importedSites.add(duplicateKey);
           const site = {
             id: `site-imported-${Date.now()}-${index + 1}`,
-            cluster: validClusters.has(cluster) ? cluster : 'Bel',
-            site: value('Site', 'site', 'Site Name') || `Site ${index + 1}`,
+            cluster,
+            site: siteName,
             address: value('Address', 'address'),
             networkStatus,
-            networkDate: value('Network_Date','NetworkDate'),
-            networkCRQ: value('Network_CRQ','NetworkCRQ','CRQ'),
-            networkRemarks: value('Network_Remarks','Remarks'),
+            networkDate,
+            networkCRQ: value('Network_CRQ', 'NetworkCRQ', 'CRQ'),
+            networkRemarks: value('Network_Remarks', 'Remarks'),
             serverStatus,
-            serverDate: value('Server_Date','ServerDate'),
-            serverCRQ: value('Server_CRQ','ServerCRQ'),
+            serverDate,
+            serverCRQ: value('Server_CRQ', 'ServerCRQ'),
             serverRemarks: value('Server_Remarks')
           };
-          site.networkMonthNum = site.networkDate ? Number(site.networkDate.slice(5,7)) : undefined;
-          site.serverMonthNum = site.serverDate ? Number(site.serverDate.slice(5,7)) : undefined;
+          site.networkMonthNum = site.networkDate ? Number(site.networkDate.slice(5, 7)) : undefined;
+          site.networkMonth = site.networkMonthNum ? months[site.networkMonthNum - 1] : '';
+          site.serverMonthNum = site.serverDate ? Number(site.serverDate.slice(5, 7)) : undefined;
+          site.serverMonth = site.serverMonthNum ? months[site.serverMonthNum - 1] : '';
           site.overallStatus = overallStatus(site);
           return site;
         });
-        if (await saveSites(imported)) showToast(`Imported ${imported.length} sites from CSV.`);
+        if (await saveSites([...sites, ...imported])) showToast(`Imported ${imported.length} new sites from CSV.`);
       } catch (error) {
         console.error('CSV import failed:', error);
         showToast(error.message || 'Could not read the CSV file.');
@@ -937,14 +967,24 @@
     reader.readAsText(file);
   }
 
+  function downloadCsvTemplate() {
+    const csv = siteCsvHeaders.map((header) => `"${header}"`).join(',');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'BCP_Site_Bulk_Import_Template.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast('Bulk site import template downloaded. Add one site per row, then import the completed CSV.');
+  }
+
   function exportCsv() {
-    const headers = ['Cluster','Site','Address','Network_Status','Network_Month','Network_Date','Network_CRQ','Network_Remarks','Server_Status','Server_Month','Server_Date','Server_CRQ','Server_Remarks','Overall_Readiness'];
     const rows = getFilteredSites().map((site) => [
       site.cluster, site.site, site.address, site.networkStatus, site.networkMonth || '', site.networkDate || '',
       site.networkCRQ || '', site.networkRemarks || '', site.serverStatus, site.serverMonth || '',
       site.serverDate || '', site.serverCRQ || '', site.serverRemarks || '', overallStatus(site)
     ]);
-    const csv = [headers, ...rows].map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const csv = [siteCsvHeaders, ...rows].map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
@@ -989,6 +1029,7 @@
       try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (error) { console.error('Unable to save theme:', error); }
       render();
     } else if (action === 'import') document.getElementById('csvInput').click();
+    else if (action === 'template') downloadCsvTemplate();
     else if (action === 'export') exportCsv();
     else if (action === 'reset') {
       if (window.confirm('Reset all sites to the original 48-site template?')) {
