@@ -892,9 +892,38 @@
     }
     row.push(cell);
     if (row.some((value) => value.trim() !== '')) rows.push(row);
-    if (rows.length < 2) throw new Error('CSV must include a header row and at least one site row.');
+    if (rows.length < 2) {
+      throw new Error('This CSV has no site data rows. Add at least one filled site beneath the header, save the completed sheet as CSV, then import that saved file (not the blank template).');
+    }
     const headers = rows[0].map((header) => header.trim().replace(/^\uFEFF/, ''));
     return rows.slice(1).map((values) => Object.fromEntries(headers.map((header, index) => [header, values[index] || ''])));
+  }
+
+  function normalizeImportDate(value, statedYear) {
+    const date = String(value || '').trim();
+    if (!date) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
+
+    const textDate = date.match(/^(\d{1,2})[-\s]([A-Za-z]{3,9})[-\s](\d{2}|\d{4})$/);
+    if (textDate) {
+      const month = months.findIndex((name) => name.slice(0, 3).toLowerCase() === textDate[2].slice(0, 3).toLowerCase()) + 1;
+      const shortYear = Number(textDate[3]);
+      const year = textDate[3].length === 4
+        ? shortYear
+        : (/^\d{4}$/.test(statedYear) && Number(statedYear) % 100 === shortYear
+          ? Number(statedYear)
+          : (shortYear <= 49 ? 2000 + shortYear : 1900 + shortYear));
+      if (month) return `${year}-${String(month).padStart(2, '0')}-${String(Number(textDate[1])).padStart(2, '0')}`;
+    }
+
+    if (/^\d+(?:\.\d+)?$/.test(date)) {
+      const serial = Number(date);
+      if (serial >= 1 && serial < 2958466) {
+        const excelDate = new Date(Date.UTC(1899, 11, 30) + Math.floor(serial) * 86400000);
+        return `${excelDate.getUTCFullYear()}-${String(excelDate.getUTCMonth() + 1).padStart(2, '0')}-${String(excelDate.getUTCDate()).padStart(2, '0')}`;
+      }
+    }
+    return date;
   }
 
   function importCsv(file) {
@@ -917,10 +946,11 @@
           const networkValue = value('Network_Status', 'NetworkStatus', 'Network');
           const serverValue = value('Server_Status', 'ServerStatus', 'Server');
           const statedYear = value('Year').trim();
-          const networkDate = value('Network_Date', 'NetworkDate').trim();
-          const serverDate = value('Server_Date', 'ServerDate').trim();
-          const networkStatus = networkValue.trim() || 'Not Started';
-          const serverStatus = serverValue.trim() || 'Not Started';
+          const networkDate = normalizeImportDate(value('Network_Date', 'NetworkDate'), statedYear);
+          const serverDate = normalizeImportDate(value('Server_Date', 'ServerDate'), statedYear);
+          const normalizeStatus = (status) => /^(?:n\/?a|n\.a\.)$/i.test(status.trim()) ? '' : status.trim();
+          const networkStatus = normalizeStatus(networkValue) || 'Not Started';
+          const serverStatus = normalizeStatus(serverValue) || 'Not Started';
           if (!clusters.includes(cluster)) {
             throw new Error(`Row ${rowNumber}: Cluster must be Noel, Bel, VisMin, or AJ.`);
           }
@@ -942,7 +972,7 @@
           }
           if ((networkDate && !isValidDateInYear(networkDate, networkDate.slice(0, 4)))
             || (serverDate && !isValidDateInYear(serverDate, serverDate.slice(0, 4)))) {
-            throw new Error(`Row ${rowNumber}: Dates must be valid and use YYYY-MM-DD format.`);
+            throw new Error(`Row ${rowNumber}: Dates must be valid and use YYYY-MM-DD or Excel format such as 02-Jan-27.`);
           }
           if (networkDate) importedYears.add(networkDate.slice(0, 4));
           if (serverDate) importedYears.add(serverDate.slice(0, 4));
